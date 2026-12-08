@@ -272,15 +272,16 @@ const hLargo=h=>{if(!h)return 'Sin ubicar';const [m,x]=h.split('-');return 'Mód
 const ordH=h=>h?HUECOS.indexOf(h):999;
 function deHueco(h){return libros().filter(l=>l.h===h).sort((a,b)=>(a.pos||0)-(b.pos||0))}
 function renumerar(h){if(h)deHueco(h).forEach((l,i)=>l.pos=i+1)}
-function lado(l){if(!l.h)return '';const a=deHueco(l.h),i=a.indexOf(l),n=a.length;if(n<4)return 'libro '+(i+1)+' de '+n;
-  const f=(i+.5)/n;return 'libro '+(i+1)+' de '+n+', '+(f<1/3?'a la izquierda':f<2/3?'en el centro':'a la derecha')}
+function lado(l){if(!l.h)return '';const atr=x=>/fila de atr/i.test(x.notas||''),detras=atr(l);
+  const a=deHueco(l.h).filter(x=>atr(x)===detras),i=a.indexOf(l),n=a.length,pre=detras?'fila de atrás, ':'';if(n<4)return pre+'libro '+(i+1)+' de '+n;
+  return pre+'libro '+(i+1)+' de '+n+', '+((i+.5)/n<1/3?'a la izquierda':(i+.5)/n<2/3?'en el centro':'a la derecha')}
 function nuevo(d){const l=Object.assign({id:nid(),titulo:'',autor:'',editorial:'',anio:'',paginas:'',isbn:'',genero:'',portada:'',notas:'',leido:false,h:'',pos:0,creado:new Date().toISOString()},d||{});
   if(l.h&&!l.pos)l.pos=deHueco(l.h).length+1;S.libros[l.id]=l;return l}
 function moverA(l,h,pos){const antes=l.h;l.h=h||'';if(antes&&antes!==l.h)renumerar(antes);
   if(l.h){const a=deHueco(l.h).filter(x=>x!==l);pos=Math.max(1,Math.min(pos||a.length+1,a.length+1));a.splice(pos-1,0,l);a.forEach((x,i)=>x.pos=i+1)}else l.pos=0}
 function grosor(l){const p=parseInt(l.paginas)||0;if(p)return Math.min(7,Math.max(.7,.4+p*.0062));return 1.5+hsh(l.id,1)*1.7}
 const ANCHO=40-2*1.8;
-const ocupacion=h=>deHueco(h).reduce((s,l)=>s+grosor(l),0)/ANCHO;
+const ocupacion=h=>deHueco(h).filter(l=>!/fila de atr|tumbad/i.test(l.notas||'')).reduce((s,l)=>s+grosor(l),0)/ANCHO;
 function buscarTxt(q){const t=norm(q).trim();if(!t)return [];const ps=t.split(/\s+/);
   return libros().filter(l=>{const s=norm([l.titulo,l.autor,l.editorial,l.genero,l.isbn,l.notas].join(' '));return ps.every(p=>s.includes(p))})
     .sort((a,b)=>ordH(a.h)-ordH(b.h)||(a.pos-b.pos))}
@@ -466,7 +467,8 @@ function verHuecos(hs){if(!V.ok||!hs.length)return;ajustarVista();
 /* Libros en sus huecos */
 const _m=new T.Matrix4(),_q=new T.Quaternion(),_p=new T.Vector3(),_s=new T.Vector3(),_c=new T.Color();
 function pintarLibros(){if(!V.ok)return;calcGeneros();idxId=[];baseLocal=[];let i=0;
-  for(const h of HUECOS){const o=HUE[h],arr=deHueco(h);if(!arr.length)continue;
+  for(const h of HUECOS){const o=HUE[h];let arr=deHueco(h);if(!arr.length)continue;
+    const atr=l=>/fila de atr/i.test(l.notas||''),atras=arr.filter(atr);arr=arr.filter(l=>!atr(l));
     const tum=l=>/tumbad/i.test(l.notas||''),pie=arr.filter(l=>!tum(l)),echa=arr.filter(tum),encima=echa.filter(l=>/encima/i.test(l.notas)),suelo=echa.filter(l=>!/encima/i.test(l.notas));
     const altoDe=l=>Math.min(HH-1.2,18.5+hsh(l.id,4)*6.5+(parseInt(l.paginas)>600?2:0)),fondoDe=l=>12.5+hsh(l.id,5)*4.5;
     const anchoSuelo=suelo.length?Math.max(...suelo.map(altoDe))+.6:0;
@@ -479,11 +481,14 @@ function pintarLibros(){if(!V.ok)return;calcGeneros();idxId=[];baseLocal=[];let 
     const pila=(lista,cx,ybase)=>{let y=ybase;for(const l of lista){const th=Math.min(grosor(l),HH-(y-y0)-.5);if(th<=.3)break;const lar=altoDe(l),fondo=fondoDe(l);
       poner(l,{g:o.g,x:cx,y:y+th/2,z:D.d-2.6-fondo/2,sx:lar,sy:th*.96,sz:fondo});y+=th}};
     if(suelo.length)pila(suelo,Math.min(D.w-D.t-anchoSuelo/2-.2,x+anchoSuelo/2+.3),y0);
-    if(encima.length)pila(encima,D.t+ANCHO/2,y0+techo+.2)}
+    if(encima.length)pila(encima,D.t+ANCHO/2,y0+techo+.2);
+    // Fila de atrás, pegada al fondo del hueco
+    if(atras.length){const ga=atras.map(grosor),fa=Math.min(1,(ANCHO-.6)/ga.reduce((a,b)=>a+b,0));let xa=D.t+.3;
+      atras.forEach((l,k)=>{const th=ga[k]*fa,alto=altoDe(l),fondo=Math.min(fondoDe(l),D.d-17);poner(l,{g:o.g,x:xa+th/2,y:y0+alto/2,z:1+fondo/2,sx:th*.96,sy:alto,sz:fondo,atras:1});xa+=th})}}
   IM.count=i;IM.instanceMatrix.needsUpdate=true;colorear();IM.computeBoundingSphere();IM.computeBoundingBox&&IM.computeBoundingBox();
   $('vacio3d').style.display=libros().some(l=>l.h)?'none':'block';
   tintes();pedir()}
-function fijar(i,loc,sale){_p.set(loc.x,loc.y,loc.z+sale);_s.set(loc.sx,loc.sy,loc.sz);_m.compose(_p,_q.identity(),_s).premultiply(loc.g.matrixWorld);IM.setMatrixAt(i,_m)}
+function fijar(i,loc,sale){if(loc.atras)_p.set(loc.x,loc.y+Math.min(sale*1.2,HH-loc.sy-.6),loc.z);else _p.set(loc.x,loc.y,loc.z+sale);_s.set(loc.sx,loc.sy,loc.sz);_m.compose(_p,_q.identity(),_s).premultiply(loc.g.matrixWorld);IM.setMatrixAt(i,_m)}
 function colorear(){if(!IM)return;const filtra=resaltados.size>0;
   for(let i=0;i<IM.count;i++){const l=S.libros[idxId[i]];_c.set(colorLibro(l));
     if(filtra){if(resaltados.has(l.id))_c.offsetHSL(0,.05,.04);else _c.multiplyScalar(.13)}
@@ -725,12 +730,12 @@ $('vMas').addEventListener('click',e=>{const r=e.target.closest('[data-h]');if(r
 async function leerJSON(f){return JSON.parse(await f.text())}
 $('impCat').onclick=()=>$('fileCat').click();
 $('fileCat').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-  try{const j=await leerJSON(f);const hs=j.huecos||{};let nuevos=0,movidos=0;
+  try{const j=await leerJSON(f);const hs=j.huecos||{};let nuevos=0,movidos=0;const usados=new Set();
     for(const [h,lista] of Object.entries(hs)){if(!HUECOS.includes(h))continue;const orden=[];
-      for(const d of lista){if(!d||!d.titulo)continue;let l=libros().find(x=>clave(x.titulo)===clave(d.titulo)&&(!d.autor||!x.autor||clave(x.autor)===clave(d.autor))&&!orden.includes(x.id));
+      for(const d of lista){if(!d||!d.titulo)continue;let l=libros().find(x=>!usados.has(x.id)&&clave(x.titulo)===clave(d.titulo)&&clave(x.autor)===clave(d.autor)&&(x.h===h||!x.h||clave(x.notas)===clave(d.notas)));
         if(l){if(l.h!==h)movidos++;const antes=l.h;l.h=h;if(antes&&antes!==h)renumerar(antes);for(const k of ['autor','notas','editorial','isbn','genero','paginas'])if(d[k]&&!l[k])l[k]=d[k]}
         else{l=nuevo({titulo:d.titulo,autor:d.autor||'',notas:d.notas||'',editorial:d.editorial||'',genero:d.genero||'',paginas:d.paginas||'',isbn:d.isbn||'',h});nuevos++}
-        orden.push(l.id)}
+        orden.push(l.id);usados.add(l.id)}
       const resto=deHueco(h).filter(x=>!orden.includes(x.id));orden.forEach((id,i)=>S.libros[id].pos=i+1);resto.forEach((x,i)=>x.pos=orden.length+i+1)}
     save();cambio();toast(`Catálogo importado: ${nuevos} nuevos${movidos?', '+movidos+' cambiados de sitio':''}`)}
   catch(err){toast('Ese archivo no es un catálogo válido',1)}};
@@ -760,7 +765,7 @@ $('fileBk').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f
     S={libros:s.libros,cfg:Object.assign({modo:'natural',puertas:true,ultH:'M1-H1'},s.cfg)};save();selId=null;cambio();pintarModo();toast('Copia restaurada: '+libros().length+' libros')}
   catch(err){toast('Ese archivo no es una copia de Biblioteca',1)}};
 $('resetAll').onclick=()=>{if(!confirm('Se borrará todo el catálogo de este móvil. ¿Seguro?'))return;S.libros={};save();selId=null;cambio();toast('Catálogo borrado')};
-const APP_VER='1 · 8 dic 2026';
+const APP_VER='2 · 8 dic 2026';
 $('forzarAct').onclick=async()=>{try{const rs=await navigator.serviceWorker.getRegistrations();for(const r of rs)if(r.scope.toLowerCase().includes('/biblioteca'))await r.unregister();
   for(const k of await caches.keys())if(k.startsWith('biblioteca-v'))await caches.delete(k)}catch(e){}location.replace(location.pathname+'?v='+Date.now())};
 
