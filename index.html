@@ -761,7 +761,7 @@ $('fileBk').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f
   catch(err){toast('Ese archivo no es una copia de Biblioteca',1)}};
 $('resetAll').onclick=()=>{if(!confirm('Se borrará todo el catálogo de este móvil. ¿Seguro?'))return;S.libros={};save();selId=null;cambio();toast('Catálogo borrado')};
 const APP_VER='1 · 8 dic 2026';
-$('forzarAct').onclick=async()=>{try{const rs=await navigator.serviceWorker.getRegistrations();for(const r of rs)if(r.scope.includes('/Biblioteca'))await r.unregister();
+$('forzarAct').onclick=async()=>{try{const rs=await navigator.serviceWorker.getRegistrations();for(const r of rs)if(r.scope.toLowerCase().includes('/biblioteca'))await r.unregister();
   for(const k of await caches.keys())if(k.startsWith('biblioteca-v'))await caches.delete(k)}catch(e){}location.replace(location.pathname+'?v='+Date.now())};
 
 /* ---------- Navegación ---------- */
